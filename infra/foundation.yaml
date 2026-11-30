@@ -163,6 +163,20 @@ Resources:
                   - dynamodb:PutItem
                 Resource: !GetAtt ProcessedEventsTable.Arn
 
+              - Effect: Allow
+                Action:
+                  - cloudwatch:PutMetricData
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: SIS3/CustomMetrics
+
+              - Effect: Allow
+                Action:
+                  - xray:PutTraceSegments
+                  - xray:PutTelemetryRecords
+                Resource: '*'
+
   # CloudWatch Log Group
   ApplicationLogGroup:
     Type: AWS::Logs::LogGroup
@@ -225,4 +239,3 @@ Outputs:
     Value: !Ref ApplicationLogGroup
     Export:
       Name: !Sub '${AWS::StackName}-ApplicationLogGroupName'
-

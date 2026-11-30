@@ -161,7 +161,7 @@ Resources:
     Properties:
       ClusterName: !Sub '${AWS::StackName}-cluster'
 
-  # ECS Task Definition - API
+  # ECS Task Definition - API with ADOT Collector
   ApplicationTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
@@ -170,7 +170,7 @@ Resources:
         - FARGATE
       NetworkMode: awsvpc
       Cpu: '256'
-      Memory: '512'
+      Memory: '1024'
       ExecutionRoleArn:
         Fn::ImportValue:
           !Sub '${FoundationStackName}-ECSExecutionRoleArn'
@@ -178,6 +178,8 @@ Resources:
         Fn::ImportValue:
           !Sub '${FoundationStackName}-ECSTaskRoleArn'
       ContainerDefinitions:
+
+        # API Container
         - Name: orders-api
           Image: !Sub
             - '${RepositoryUri}:${Tag}'
@@ -186,16 +188,32 @@ Resources:
                   !Sub '${FoundationStackName}-OrdersRepositoryUri'
               Tag: !Ref ImageTag
           Essential: true
+          Memory: 512
+          DependsOn:
+            - ContainerName: adot-collector
+              Condition: START
           PortMappings:
             - ContainerPort: 8080
               Protocol: tcp
           Environment:
             - Name: PORT
               Value: '8080'
+            - Name: AWS_REGION
+              Value: !Ref AWS::Region
             - Name: SNS_TOPIC_ARN
               Value:
                 Fn::ImportValue:
                   !Sub '${FoundationStackName}-OrdersTopicArn'
+            - Name: OTEL_SERVICE_NAME
+              Value: orders-api
+            - Name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+              Value: http://localhost:4318/v1/traces
+            - Name: OTEL_TRACES_EXPORTER
+              Value: otlp
+            - Name: OTEL_METRICS_EXPORTER
+              Value: none
+            - Name: OTEL_LOGS_EXPORTER
+              Value: none
           LogConfiguration:
             LogDriver: awslogs
             Options:
@@ -204,6 +222,25 @@ Resources:
                   !Sub '${FoundationStackName}-ApplicationLogGroupName'
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: orders-api
+
+        # ADOT Collector Sidecar
+        - Name: adot-collector
+          Image: public.ecr.aws/aws-observability/aws-otel-collector:latest
+          Essential: true
+          Memory: 256
+          Command:
+            - --config=/etc/ecs/ecs-default-config.yaml
+          Environment:
+            - Name: AWS_REGION
+              Value: !Ref AWS::Region
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group:
+                Fn::ImportValue:
+                  !Sub '${FoundationStackName}-ApplicationLogGroupName'
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: adot-collector
 
   # ECS Fargate Service - API
   ApplicationService:

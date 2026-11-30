@@ -1,4 +1,6 @@
 
+require("./src/tracing");
+
 const express = require("express");
 const { SNSClient, PublishCommand } = require("@aws-sdk/client-sns");
 const { createOrderCreatedEvent } = require("./src/events");
