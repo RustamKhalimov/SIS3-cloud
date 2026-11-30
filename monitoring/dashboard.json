@@ -1,0 +1,203 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Traffic - ALB Requests",
+        "view": "timeSeries",
+        "region": "eu-central-1",
+        "period": 60,
+        "metrics": [
+          [
+            "AWS/ApplicationELB",
+            "RequestCount",
+            "LoadBalancer",
+            "app/sis3-a-Appli-C4HeTKHYdM6l/ceb646ee89745e1a",
+            {
+              "stat": "Sum",
+              "label": "Total Requests"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Errors - HTTP 4XX",
+        "view": "timeSeries",
+        "region": "eu-central-1",
+        "period": 60,
+        "metrics": [
+          [
+            "AWS/ApplicationELB",
+            "HTTPCode_ELB_4XX_Count",
+            "LoadBalancer",
+            "app/sis3-a-Appli-C4HeTKHYdM6l/ceb646ee89745e1a",
+            {
+              "stat": "Sum",
+              "label": "Load Balancer 4XX"
+            }
+          ],
+          [
+            "AWS/ApplicationELB",
+            "HTTPCode_Target_4XX_Count",
+            "LoadBalancer",
+            "app/sis3-a-Appli-C4HeTKHYdM6l/ceb646ee89745e1a",
+            "TargetGroup",
+            "targetgroup/sis3-a-Appli-UT4C4WNYNWCI/cf843ad60aef4031",
+            {
+              "stat": "Sum",
+              "label": "Target 4XX"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Latency - ALB Target Response Time (p95)",
+        "view": "timeSeries",
+        "region": "eu-central-1",
+        "period": 60,
+        "metrics": [
+          [
+            "AWS/ApplicationELB",
+            "TargetResponseTime",
+            "LoadBalancer",
+            "app/sis3-a-Appli-C4HeTKHYdM6l/ceb646ee89745e1a",
+            {
+              "stat": "p95",
+              "label": "Response Time p95",
+              "yAxis": "left"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Saturation - ECS CPU and Memory",
+        "view": "timeSeries",
+        "region": "eu-central-1",
+        "period": 60,
+        "metrics": [
+          [
+            "AWS/ECS",
+            "CPUUtilization",
+            "ClusterName",
+            "sis3-app-cluster",
+            "ServiceName",
+            "sis3-app-service",
+            {
+              "stat": "Average",
+              "label": "API CPU"
+            }
+          ],
+          [
+            "AWS/ECS",
+            "MemoryUtilization",
+            "ClusterName",
+            "sis3-app-cluster",
+            "ServiceName",
+            "sis3-app-service",
+            {
+              "stat": "Average",
+              "label": "API Memory"
+            }
+          ],
+          [
+            "AWS/ECS",
+            "CPUUtilization",
+            "ClusterName",
+            "sis3-app-cluster",
+            "ServiceName",
+            "sis3-app-worker-service",
+            {
+              "stat": "Average",
+              "label": "Worker CPU"
+            }
+          ],
+          [
+            "AWS/ECS",
+            "MemoryUtilization",
+            "ClusterName",
+            "sis3-app-cluster",
+            "ServiceName",
+            "sis3-app-worker-service",
+            {
+              "stat": "Average",
+              "label": "Worker Memory"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 12,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Custom Metrics - Orders and Events",
+        "view": "timeSeries",
+        "region": "eu-central-1",
+        "period": 60,
+        "metrics": [
+          [
+            "SIS3/CustomMetrics",
+            "OrdersCreated",
+            "Service",
+            "orders-api",
+            {
+              "stat": "Sum",
+              "label": "Orders Created"
+            }
+          ],
+          [
+            "SIS3/CustomMetrics",
+            "EventsProcessed",
+            "Service",
+            "orders-worker",
+            {
+              "stat": "Sum",
+              "label": "Events Processed"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "type": "alarm",
+      "x": 12,
+      "y": 12,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "SIS3 DLQ Alarm",
+        "alarms": [
+          "arn:aws:cloudwatch:eu-central-1:358103606111:alarm:SIS3-DLQ-Message-Alarm"
+        ]
+      }
+    }
+  ]
+}
