@@ -15,14 +15,20 @@ function Check-Command {
     }
 }
 
-function Test-StackExists {
+function Get-StackStatus {
     param([string]$StackName)
 
-    aws cloudformation describe-stacks `
+    $status = aws cloudformation describe-stacks `
         --stack-name $StackName `
-        --region $Region 2>$null | Out-Null
+        --region $Region `
+        --query "Stacks[0].StackStatus" `
+        --output text 2>&1
 
-    return ($LASTEXITCODE -eq 0)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Cannot check CloudFormation stack '$StackName': $status"
+    }
+
+    return $status.Trim()
 }
 
 # Check required tools
@@ -31,23 +37,16 @@ Check-Command "docker"
 
 Write-Host "Starting SIS3 deployment..." -ForegroundColor Cyan
 
-# 1. Deploy Foundation Stack if it does not exist
-if (-not (Test-StackExists $FoundationStackName)) {
-    Write-Host "Creating Foundation Stack..."
+# 1. Check Foundation Stack
+$FoundationStatus = Get-StackStatus $FoundationStackName
 
-    aws cloudformation deploy `
-        --template-file "infra/foundation.yaml" `
-        --stack-name $FoundationStackName `
-        --region $Region `
-        --capabilities CAPABILITY_IAM
+Write-Host "Foundation Stack status: $FoundationStatus"
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "Foundation Stack deployment failed."
-    }
+if ($FoundationStatus -notin @("CREATE_COMPLETE", "UPDATE_COMPLETE")) {
+    throw "Foundation Stack is not in a stable state. Deployment stopped."
 }
-else {
-    Write-Host "Foundation Stack already exists. Skipping creation."
-}
+
+Write-Host "Foundation Stack exists. Skipping creation." -ForegroundColor Green
 
 # 2. Get AWS account ID
 $AccountId = aws sts get-caller-identity `
@@ -70,7 +69,7 @@ if ($LASTEXITCODE -ne 0 -or -not $RepositoryUri -or $RepositoryUri -eq "None") {
     throw "Could not retrieve ECR repository URI."
 }
 
-# 4. Generate unique immutable image tag
+# 4. Generate unique image tag
 $ImageTag = "build-$(Get-Date -Format 'yyyyMMddHHmmss')"
 
 Write-Host "Building Docker image: $ImageTag"
@@ -113,22 +112,34 @@ if ($LASTEXITCODE -ne 0) {
     throw "Docker image push failed."
 }
 
-# 7. Deploy Application Stack
-Write-Host "Deploying Application Stack..."
+# 7. Check Application Stack before preparing changes
+$AppStatus = Get-StackStatus $AppStackName
+
+Write-Host "Application Stack status: $AppStatus"
+
+if ($AppStatus -notin @("CREATE_COMPLETE", "UPDATE_COMPLETE")) {
+    throw "Application Stack is not in a stable state. Deployment stopped."
+}
+
+# 8. Prepare CloudFormation Change Set without executing it
+Write-Host "Preparing CloudFormation Change Set..." -ForegroundColor Cyan
 
 aws cloudformation deploy `
     --template-file "infra/app.yaml" `
     --stack-name $AppStackName `
     --region $Region `
     --capabilities CAPABILITY_IAM `
+    --no-execute-changeset `
     --parameter-overrides `
         Environment=dev `
         FoundationStackName=$FoundationStackName `
         ImageTag=$ImageTag
 
 if ($LASTEXITCODE -ne 0) {
-    throw "Application Stack deployment failed."
+    throw "CloudFormation Change Set preparation failed."
 }
 
-Write-Host "SIS3 deployment completed successfully!" -ForegroundColor Green
+Write-Host ""
+Write-Host "Change Set prepared successfully!" -ForegroundColor Green
 Write-Host "Image tag: $ImageTag"
+Write-Host "No CloudFormation changes have been executed yet."

@@ -15,15 +15,20 @@ const {
     PutCommand
 } = require("@aws-sdk/lib-dynamodb");
 
+const { publishMetric } = require("./metrics");
+
+// AWS region
+const REGION = process.env.AWS_REGION || "eu-central-1";
+
 // AWS SQS client
 const sqs = new SQSClient({
-    region: process.env.AWS_REGION || "eu-central-1"
+    region: REGION
 });
 
 // AWS DynamoDB client
 const dynamoClient = DynamoDBDocumentClient.from(
     new DynamoDBClient({
-        region: process.env.AWS_REGION || "eu-central-1"
+        region: REGION
     })
 );
 
@@ -63,6 +68,7 @@ async function processMessage(message, tableName, db = dynamoClient) {
                 ConditionExpression: "attribute_not_exists(eventId)"
             })
         );
+
     } catch (error) {
         // Handle concurrent duplicate processing
         if (error.name === "ConditionalCheckFailedException") {
@@ -74,6 +80,13 @@ async function processMessage(message, tableName, db = dynamoClient) {
     }
 
     console.log(`Event processed: ${event.eventId}`);
+
+    // Publish custom CloudWatch metric
+    await publishMetric(
+        "EventsProcessed",
+        1,
+        "orders-worker"
+    );
 
     return "processed";
 }

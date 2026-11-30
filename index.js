@@ -2,6 +2,7 @@
 const express = require("express");
 const { SNSClient, PublishCommand } = require("@aws-sdk/client-sns");
 const { createOrderCreatedEvent } = require("./src/events");
+const { publishMetric } = require("./src/metrics");
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -64,6 +65,13 @@ app.post("/orders", async (req, res) => {
         });
 
         const result = await sns.send(command);
+
+        // Publish custom CloudWatch metric
+        await publishMetric(
+            "OrdersCreated",
+            1,
+            "orders-api"
+        );
 
         return res.status(201).json({
             message: "Order created and event published",
